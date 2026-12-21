@@ -149,7 +149,7 @@ export function SermonsPanel({
   onSave,
   onDirtyChange,
   notify,
-  uploadCover,
+  uploadFile,
   intent,
   onIntentHandled,
 }: PanelProps & {
@@ -238,9 +238,9 @@ export function SermonsPanel({
   const handleFile = async (file: File | null) => {
     if (!file) return;
     setUploading(true);
-    const url = await uploadCover(file);
+    const result = await uploadFile(file);
     setUploading(false);
-    if (url) update({ coverImage: url });
+    if (result?.url) update({ coverImage: result.url });
   };
 
   const saveDraft = async () => {
@@ -841,7 +841,7 @@ export function SermonsPanel({
                     />
                   </Field>
                   <p className="text-[12px] leading-relaxed text-subtle">
-                    PNG, JPG, WebP, GIF or AVIF, up to 5 MB. Landscape (16:10)
+                    PNG, JPG, WebP, GIF or AVIF, up to 4 MB. Landscape (16:10)
                     fills the card best.
                   </p>
                 </div>

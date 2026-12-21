@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Clock, Play } from "lucide-react";
+import { Clock, Download, Play } from "lucide-react";
+import { BookCover } from "@/components/books/book-cover";
 import { Hero } from "@/components/home/hero";
 import { UpcomingHighlights } from "@/components/home/upcoming-highlights";
 import { LiveBanner } from "@/components/live/live-now";
@@ -10,12 +11,21 @@ import { SermonVisual } from "@/components/sermons/sermon-visual";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { WhatsAppIcon } from "@/components/ui/social-icons";
+import {
+  bookDownloadHref,
+  bookFileLabel,
+  featuredBook,
+  monthLabel,
+} from "@/lib/books";
 import { getContent } from "@/lib/content";
 import { recentSermons, sortEvents, sortSermons } from "@/lib/content-utils";
 import { formatDate, formatDuration } from "@/lib/utils";
 
 export default async function HomePage() {
-  const { sermons, events, settings } = await getContent();
+  const { sermons, events, settings, books } = await getContent();
+  const featured = featuredBook(books);
+  const featuredHref = featured ? bookDownloadHref(featured) : null;
+  const featuredFile = featured ? bookFileLabel(featured) : "";
   const sorted = sortSermons(sermons);
   const latest = sorted[0] ?? null;
   const recent = latest
@@ -27,8 +37,7 @@ export default async function HomePage() {
   const live = {
     services: settings.services,
     forceLive: settings.live.forceLive,
-    youtubeUrl: settings.live.youtubeUrl,
-    facebookUrl: settings.live.facebookUrl,
+    links: settings.live.links,
   };
 
   return (
@@ -173,6 +182,67 @@ export default async function HomePage() {
         </section>
       ) : null}
 
+      {/* Book of the month */}
+      {featured ? (
+        <section
+          aria-labelledby="book-title"
+          className="mx-auto mt-16 max-w-6xl px-4 sm:px-6 md:mt-24 md:px-8 lg:mt-28"
+        >
+          <SectionHeading
+            id="book-title"
+            title="Book of the month"
+            action={
+              <Link
+                href="/community/books"
+                className="rounded-full px-1 py-1 text-sm font-medium text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+              >
+                All books
+              </Link>
+            }
+          />
+          <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:gap-8 md:mt-8">
+            <Link
+              href="/community/books"
+              aria-label={`Books: ${featured.title}`}
+              className="w-[120px] shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background sm:w-[150px]"
+            >
+              <BookCover book={featured} />
+            </Link>
+            <div className="max-w-2xl">
+              <p className="text-[13px] font-medium text-accent">
+                {monthLabel(featured.month)} {featured.year}
+              </p>
+              <h3 className="mt-1.5 text-balance text-[1.625rem] font-semibold leading-[1.12] tracking-[-0.025em] text-foreground md:text-[2rem]">
+                {featured.title}
+              </h3>
+              <p className="mt-1.5 text-[15px] font-medium text-muted">
+                {featured.author}
+              </p>
+              {featured.description ? (
+                <p className="mt-3 max-w-xl text-pretty text-[15px] leading-relaxed text-muted">
+                  {featured.description}
+                </p>
+              ) : null}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                {featuredHref ? (
+                  <a
+                    href={featuredHref}
+                    download
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-cta px-5 text-[15px] font-medium text-cta-foreground shadow-soft transition-[background-color,transform] duration-200 hover:bg-cta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    <Download aria-hidden="true" className="size-4" />
+                    Download
+                  </a>
+                ) : null}
+                {featuredFile ? (
+                  <span className="text-[13px] text-subtle">{featuredFile}</span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* Service times + Watch Live */}
       <section
         id="watch-live"
@@ -221,20 +291,23 @@ export default async function HomePage() {
           {/* Watch live panel */}
           <div className="relative isolate overflow-hidden rounded-3xl bg-[#171160] p-5 text-white shadow-lift sm:p-7 md:p-8 lg:col-span-6 dark:bg-[#151049] dark:ring-1 dark:ring-white/10">
             <h3 className="text-balance text-[1.5rem] font-semibold leading-[1.12] tracking-[-0.025em] md:text-[1.65rem]">
-              Watch Live on YouTube and Facebook
+              Watch or listen live
             </h3>
             <p className="mt-3 max-w-md text-pretty text-[15px] leading-relaxed text-white/70">
               Every service is streamed live. When a service is on, a live
               banner appears on this page. Otherwise, use the links below to
-              join the stream or catch up on recent messages.
+              join in on YouTube or Facebook, or listen on Mixlr.
             </p>
 
-            <div className="mt-6">
-              <WatchLiveButtons
-                youtubeUrl={settings.live.youtubeUrl}
-                facebookUrl={settings.live.facebookUrl}
-              />
-            </div>
+            {settings.live.links.length > 0 ? (
+              <div className="mt-6">
+                <WatchLiveButtons links={settings.live.links} />
+              </div>
+            ) : (
+              <p className="mt-6 text-sm text-white/60">
+                Live links are being updated. Please check back soon.
+              </p>
+            )}
 
             <p className="mt-4 text-[13px] leading-relaxed text-white/55">
               {settings.services

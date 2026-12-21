@@ -11,17 +11,19 @@ const TYPES: Record<string, string> = {
   webp: "image/webp",
   gif: "image/gif",
   avif: "image/avif",
+  pdf: "application/pdf",
+  epub: "application/epub+zip",
 };
 
-const SAFE_NAME = /^[a-z0-9][a-z0-9._-]{2,120}\.(png|jpe?g|webp|gif|avif)$/i;
+const SAFE_NAME = /^[a-z0-9][a-z0-9._-]{2,120}\.(png|jpe?g|webp|gif|avif|pdf|epub)$/i;
 
 /**
- * Serves admin-uploaded sermon cover images (Postgres bytea when DATABASE_URL
- * is set, otherwise .data/uploads/). Filenames are unique (timestamp +
- * random), so responses are immutable.
+ * Serves admin-uploaded files (cover images and PDF/EPUB books) from the
+ * active storage driver. Filenames are unique, so responses are immutable.
+ * Add `?download=My%20Book.pdf` to send the file as an attachment.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ name: string }> },
 ) {
   const { name } = await context.params;
@@ -31,12 +33,26 @@ export async function GET(
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   const upload = await getUpload(name);
   if (!upload) return new NextResponse("Not found", { status: 404 });
-  return new NextResponse(new Uint8Array(upload.bytes), {
-    headers: {
-      "Content-Type": upload.contentType || TYPES[ext] || "application/octet-stream",
-      "Content-Length": String(upload.bytes.byteLength),
-      "Cache-Control": "public, max-age=31536000, immutable",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+
+  const headers: Record<string, string> = {
+    "Content-Type": upload.contentType || TYPES[ext] || "application/octet-stream",
+    "Content-Length": String(upload.bytes.byteLength),
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "X-Content-Type-Options": "nosniff",
+  };
+
+  const download = new URL(request.url).searchParams.get("download");
+  if (download) {
+    const safe = download
+      .replace(/[\r\n"\\/]/g, " ")
+      .replace(/[^\w .()-]/g, "")
+      .trim()
+      .slice(0, 120);
+    const hasExt = /\.[a-z0-9]{2,5}$/i.test(safe);
+    const filename = `${safe || "download"}${hasExt ? "" : `.${ext}`}`;
+    headers["Content-Disposition"] =
+      `attachment; filename="${filename.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+  }
+
+  return new NextResponse(new Uint8Array(upload.bytes), { headers });
 }

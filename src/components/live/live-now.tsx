@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ServiceTime } from "@/types";
+import type { LiveLink } from "@/lib/live-platforms";
 import { getLiveStatus, type LiveStatus } from "@/lib/live";
 import { formatLocalTime } from "@/lib/utils";
 import { WatchLiveButtons } from "./watch-live-buttons";
@@ -9,8 +10,7 @@ import { WatchLiveButtons } from "./watch-live-buttons";
 export interface LiveConfig {
   services: ServiceTime[];
   forceLive: boolean;
-  youtubeUrl: string;
-  facebookUrl: string;
+  links: LiveLink[];
 }
 
 /**
@@ -41,13 +41,8 @@ export function useLiveStatus({ services, forceLive }: LiveConfig) {
 }
 
 /** Banner shown while a service is in progress. */
-export function LiveBanner({
-  services,
-  forceLive,
-  youtubeUrl,
-  facebookUrl,
-}: LiveConfig) {
-  const { live, service } = useLiveStatus({ services, forceLive, youtubeUrl, facebookUrl });
+export function LiveBanner({ services, forceLive, links }: LiveConfig) {
+  const { live, service } = useLiveStatus({ services, forceLive, links });
   if (!live || !service) return null;
 
   return (
@@ -63,14 +58,13 @@ export function LiveBanner({
               We&apos;re live now: {service.name}
             </p>
             <p className="mt-0.5 text-sm leading-relaxed text-muted">
-              Streaming until {formatLocalTime(service.endLocal)} on YouTube and
-              Facebook. Come and join us.
+              Streaming until {formatLocalTime(service.endLocal)}. Join on
+              YouTube, Facebook, or listen on Mixlr.
             </p>
           </div>
         </div>
         <WatchLiveButtons
-          youtubeUrl={youtubeUrl}
-          facebookUrl={facebookUrl}
+          links={links}
           size="sm"
           layout="row"
           className="shrink-0"

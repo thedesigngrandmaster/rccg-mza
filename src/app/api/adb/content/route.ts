@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { isAdminAuthed } from "@/lib/admin-auth";
-import { readContent, writeContent } from "@/lib/content";
+import { readContentStrict, writeContent } from "@/lib/content";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,8 +15,16 @@ export async function GET() {
       { status: 401, headers: NO_STORE },
     );
   }
-  const content = await readContent();
-  return NextResponse.json({ content }, { headers: NO_STORE });
+  try {
+    const content = await readContentStrict();
+    return NextResponse.json({ content }, { headers: NO_STORE });
+  } catch (error) {
+    console.error("[adb] Could not read content.", error);
+    return NextResponse.json(
+      { error: "Storage is temporarily unavailable. Please try again." },
+      { status: 503, headers: NO_STORE },
+    );
+  }
 }
 
 export async function PUT(request: Request) {
@@ -44,7 +52,7 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const before = await readContent();
+    const before = await readContentStrict();
     const saved = await writeContent(body.content as never);
 
     // Refresh statically rendered pages + the sitemap so edits go live on the

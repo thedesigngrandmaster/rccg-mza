@@ -28,6 +28,26 @@ export function FacebookIcon({ className }: IconProps) {
   );
 }
 
+/** Mixlr — audio level bars (white on the platform's burnt-orange button). */
+export function MixlrIcon({ className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+      className={cn("size-5", className)}
+    >
+      <path d="M4.5 10v4" />
+      <path d="M9 6.5v11" />
+      <path d="M13.5 9v6" />
+      <path d="M18 4.5v15" />
+    </svg>
+  );
+}
+
 export function WhatsAppIcon({ className }: IconProps) {
   return (
     <svg

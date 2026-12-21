@@ -1,22 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Megaphone } from "lucide-react";
+import { BookOpen, CalendarDays, Megaphone } from "lucide-react";
+import { BookCover } from "@/components/books/book-cover";
 import { Button } from "@/components/ui/button";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { WhatsAppIcon } from "@/components/ui/social-icons";
 import { getContent } from "@/lib/content";
+import { featuredBook, monthLabel } from "@/lib/books";
 import { sortEvents } from "@/lib/content-utils";
 import { formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Community",
   description:
-    "Life together at Mount Zion Assembly (RCCG), Surulere: upcoming events, regular gatherings, announcements, and our WhatsApp community.",
+    "Life together at Mount Zion Assembly (RCCG), Surulere: upcoming events, regular gatherings, announcements, the youth reading list, and our WhatsApp community.",
   alternates: { canonical: "/community" },
 };
 
 export default async function CommunityPage() {
-  const { events, announcements, settings } = await getContent();
+  const { events, announcements, books, settings } = await getContent();
+  const featured = featuredBook(books);
   const nextEvent = sortEvents(events.dated)[0];
   const latestAnnouncement = [...announcements].sort(
     (a, b) =>
@@ -37,8 +40,8 @@ export default async function CommunityPage() {
         </p>
       </header>
 
-      {/* Two destinations */}
-      <div className="mt-8 grid gap-4 md:mt-10 md:grid-cols-2 md:gap-5">
+      {/* Destinations */}
+      <div className="mt-8 grid gap-4 md:mt-10 md:grid-cols-3 md:gap-5">
         <Link
           href="/community/events"
           className="group flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-soft transition-[border-color,box-shadow,transform] duration-300 ease-out-soft hover:-translate-y-0.5 hover:border-border-strong hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background md:p-8"
@@ -104,6 +107,40 @@ export default async function CommunityPage() {
 
           <span className="mt-5 text-sm font-medium text-brand transition-colors group-hover:text-accent">
             Read announcements
+          </span>
+        </Link>
+
+        <Link
+          href="/community/books"
+          className="group flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-soft transition-[border-color,box-shadow,transform] duration-300 ease-out-soft hover:-translate-y-0.5 hover:border-border-strong hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background md:p-8"
+        >
+          <span className="flex size-11 items-center justify-center rounded-xl bg-green-soft text-green">
+            <BookOpen aria-hidden="true" className="size-5" />
+          </span>
+          <h2 className="mt-4 text-[1.5rem] font-semibold tracking-[-0.025em] text-foreground">
+            Books
+          </h2>
+          <p className="mt-2 flex-1 text-pretty text-[15px] leading-relaxed text-muted">
+            One book each month for the youth community, grouped by year and
+            month. Download a copy and read along with us.
+          </p>
+
+          {featured ? (
+            <div className="mt-6 flex items-center gap-3.5 rounded-xl bg-surface-muted p-3.5">
+              <BookCover book={featured} className="w-11 shrink-0" />
+              <div className="min-w-0">
+                <span className="block text-[12.5px] font-medium text-muted">
+                  {monthLabel(featured.month)} {featured.year}
+                </span>
+                <span className="mt-0.5 line-clamp-2 block text-pretty text-sm font-medium leading-snug text-foreground">
+                  {featured.title}
+                </span>
+              </div>
+            </div>
+          ) : null}
+
+          <span className="mt-5 text-sm font-medium text-brand transition-colors group-hover:text-accent">
+            Browse books
           </span>
         </Link>
       </div>

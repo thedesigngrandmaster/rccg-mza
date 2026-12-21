@@ -19,7 +19,14 @@ import type {
   SiteSettings,
 } from "@/lib/content-types";
 import { Button } from "@/components/ui/button";
+import { PlatformIcon } from "@/components/live/watch-live-buttons";
 import { slugify } from "@/lib/content-utils";
+import {
+  LIVE_PLATFORMS,
+  livePlatformInfo,
+  validateLiveUrl,
+  type LivePlatform,
+} from "@/lib/live-platforms";
 import { getLiveStatus } from "@/lib/live";
 import { cn } from "@/lib/utils";
 import type { PanelProps } from "./types";
@@ -96,6 +103,9 @@ export function SettingsPanel({
   );
   const [baseline, setBaseline] = useState(JSON.stringify(content.settings));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [newPlatform, setNewPlatform] = useState<LivePlatform>("youtube");
+  const [newLinkUrl, setNewLinkUrl] = useState("");
+  const [liveError, setLiveError] = useState("");
 
   useEffect(() => {
     setDraft(cloneSettings(content.settings));
@@ -129,6 +139,39 @@ export function SettingsPanel({
       ),
     });
 
+  const addLiveLink = () => {
+    const check = validateLiveUrl(newPlatform, newLinkUrl);
+    if (!check.ok) {
+      setLiveError(check.error);
+      return;
+    }
+    const duplicate = draft.live.links.some(
+      (link) => link.platform === newPlatform && link.url === check.url,
+    );
+    if (duplicate) {
+      setLiveError(
+        `That ${livePlatformInfo(newPlatform).label} link is already in the list.`,
+      );
+      return;
+    }
+    let id = `${newPlatform}-live`;
+    let n = 2;
+    while (draft.live.links.some((link) => link.id === id)) {
+      id = `${newPlatform}-live-${n++}`;
+    }
+    updateLive({
+      links: [...draft.live.links, { id, platform: newPlatform, url: check.url }],
+    });
+    setNewLinkUrl("");
+    setLiveError("");
+    notify(`${livePlatformInfo(newPlatform).label} link confirmed and added.`);
+  };
+
+  const removeLiveLink = (id: string) => {
+    updateLive({ links: draft.live.links.filter((link) => link.id !== id) });
+    setLiveError("");
+  };
+
   const regenerateAnnouncementId = () => {
     const base = slugify(draft.announcement.text).slice(0, 22) || "notice";
     updateAnnouncement({
@@ -138,10 +181,12 @@ export function SettingsPanel({
 
   const save = async () => {
     const nextErrors: Record<string, string> = {};
-    if (!draft.live.youtubeUrl.trim())
-      nextErrors.youtubeUrl = "Add the YouTube live link.";
-    if (!draft.live.facebookUrl.trim())
-      nextErrors.facebookUrl = "Add the Facebook live link.";
+    draft.live.links.forEach((link, index) => {
+      const check = validateLiveUrl(link.platform, link.url);
+      if (!check.ok)
+        nextErrors[`live-${index}`] =
+          `${livePlatformInfo(link.platform).label}: ${check.error}`;
+    });
     if (!draft.whatsapp.url.trim())
       nextErrors.whatsapp = "Add the WhatsApp community link.";
     if (!draft.address.street.trim())
@@ -175,10 +220,7 @@ export function SettingsPanel({
         note: service.note.trim(),
       })),
       live: {
-        youtubeUrl: draft.live.youtubeUrl.trim(),
-        facebookUrl: draft.live.facebookUrl.trim(),
-        youtubeEmbedUrl: draft.live.youtubeEmbedUrl.trim(),
-        facebookEmbedUrl: draft.live.facebookEmbedUrl.trim(),
+        links: draft.live.links,
         forceLive: draft.live.forceLive,
       },
       announcement: {
@@ -246,10 +288,10 @@ export function SettingsPanel({
               </span>
               <div>
                 <h2 className="text-[15px] font-semibold text-foreground">
-                  Live streaming
+                  Live streaming links
                 </h2>
                 <p className="text-[12.5px] text-muted">
-                  YouTube and Facebook buttons across the site.
+                  YouTube, Facebook and Mixlr buttons across the site.
                 </p>
               </div>
             </div>
@@ -259,41 +301,126 @@ export function SettingsPanel({
             />
           </div>
 
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <Field
-              label="YouTube Live link"
-              htmlFor="live-youtube"
-              error={errors.youtubeUrl}
-              hint="Opens in a new tab from every “Watch Live” button."
-            >
-              <TextInput
-                id="live-youtube"
-                value={draft.live.youtubeUrl}
-                onChange={(event) =>
-                  updateLive({ youtubeUrl: event.target.value })
+          {/* Existing links */}
+          <ul className="mt-4 border-t border-border">
+            {draft.live.links.map((link, index) => {
+              const info = livePlatformInfo(link.platform);
+              return (
+                <li
+                  key={link.id}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-3"
+                >
+                  <span className="inline-flex w-[122px] shrink-0 items-center gap-2 text-sm font-medium text-foreground">
+                    <PlatformIcon
+                      platform={link.platform}
+                      className="size-4 shrink-0 text-muted"
+                    />
+                    {info.label}
+                  </span>
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-w-0 flex-1 truncate rounded text-[13px] text-muted underline decoration-border underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {link.url.replace(/^https?:\/\//, "")}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => removeLiveLink(link.id)}
+                    aria-label={`Remove ${info.label} link`}
+                    title="Remove link"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                  {errors[`live-${index}`] ? (
+                    <p className="w-full text-[12.5px] text-danger">
+                      {errors[`live-${index}`]}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {draft.live.links.length === 0 ? (
+            <p className="mt-3 text-[13px] text-muted">
+              No live links yet. Add one below and its button will appear on the
+              homepage and in the live banner.
+            </p>
+          ) : null}
+
+          {/* Add a link: choose the platform first, then a URL that matches it */}
+          <div className="mt-5 rounded-2xl bg-surface-muted p-4">
+            <p className="text-sm font-medium text-foreground">Add a live link</p>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+              First choose the platform, then paste its link. Each link is
+              checked against the platform you selected before it can be added.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[190px_minmax(0,1fr)_auto] sm:items-start">
+              <div>
+                <label
+                  htmlFor="live-platform"
+                  className="mb-1.5 block text-[13px] font-medium text-foreground"
+                >
+                  Platform
+                </label>
+                <Select
+                  id="live-platform"
+                  value={newPlatform}
+                  onChange={(event) => {
+                    setNewPlatform(event.target.value as LivePlatform);
+                    setLiveError("");
+                  }}
+                >
+                  {LIVE_PLATFORMS.map((platform) => (
+                    <option key={platform.id} value={platform.id}>
+                      {platform.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Field
+                label={`${livePlatformInfo(newPlatform).label} link`}
+                htmlFor="live-url"
+                error={liveError || undefined}
+                hint={
+                  liveError
+                    ? undefined
+                    : `Expected: ${livePlatformInfo(newPlatform).hostHint}`
                 }
-                placeholder="https://www.youtube.com/@YourChannel/streams"
-                inputMode="url"
-                invalid={Boolean(errors.youtubeUrl)}
-              />
-            </Field>
-            <Field
-              label="Facebook Live link"
-              htmlFor="live-facebook"
-              error={errors.facebookUrl}
-              hint="Your Facebook page’s live or video tab."
-            >
-              <TextInput
-                id="live-facebook"
-                value={draft.live.facebookUrl}
-                onChange={(event) =>
-                  updateLive({ facebookUrl: event.target.value })
-                }
-                placeholder="https://www.facebook.com/YourPage/live"
-                inputMode="url"
-                invalid={Boolean(errors.facebookUrl)}
-              />
-            </Field>
+              >
+                <TextInput
+                  id="live-url"
+                  value={newLinkUrl}
+                  onChange={(event) => {
+                    setNewLinkUrl(event.target.value);
+                    if (liveError) setLiveError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addLiveLink();
+                    }
+                  }}
+                  placeholder={livePlatformInfo(newPlatform).placeholder}
+                  inputMode="url"
+                  invalid={Boolean(liveError)}
+                />
+              </Field>
+              <div className="sm:pt-[25px]">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="h-11 w-full sm:w-auto"
+                  onClick={addLiveLink}
+                >
+                  <Plus aria-hidden="true" className="size-4" />
+                  Add link
+                </Button>
+              </div>
+            </div>
           </div>
 
           <div className="mt-4 rounded-2xl bg-surface-muted p-4">
@@ -301,7 +428,7 @@ export function SettingsPanel({
               checked={draft.live.forceLive}
               onChange={(value) => updateLive({ forceLive: value })}
               label="Force the live banner on"
-              description="Shows “We're live now” on every visit regardless of the schedule — useful for special services. Remember to switch it off afterwards."
+              description="Shows “We're live now” on every visit regardless of the schedule, useful for special services. Remember to switch it off afterwards."
             />
           </div>
 
@@ -314,47 +441,6 @@ export function SettingsPanel({
             to any page URL to preview the live state without changing
             settings.
           </p>
-
-          <details className="group mt-4 rounded-2xl border border-border bg-surface">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              Embed links (optional)
-              <span className="text-[12px] font-normal text-subtle">
-                for future on-site players
-              </span>
-            </summary>
-            <div className="grid gap-4 border-t border-border px-4 py-4 md:grid-cols-2">
-              <Field
-                label="YouTube embed URL"
-                htmlFor="live-yt-embed"
-                optional
-                hint="Leave blank to keep linking out to YouTube."
-              >
-                <TextInput
-                  id="live-yt-embed"
-                  value={draft.live.youtubeEmbedUrl}
-                  onChange={(event) =>
-                    updateLive({ youtubeEmbedUrl: event.target.value })
-                  }
-                  placeholder="https://www.youtube.com/embed/…"
-                />
-              </Field>
-              <Field
-                label="Facebook embed URL"
-                htmlFor="live-fb-embed"
-                optional
-                hint="Leave blank to keep linking out to Facebook."
-              >
-                <TextInput
-                  id="live-fb-embed"
-                  value={draft.live.facebookEmbedUrl}
-                  onChange={(event) =>
-                    updateLive({ facebookEmbedUrl: event.target.value })
-                  }
-                  placeholder="https://www.facebook.com/plugins/video.php?href=…"
-                />
-              </Field>
-            </div>
-          </details>
         </section>
 
         {/* ------------------------------------------------ Service times */}

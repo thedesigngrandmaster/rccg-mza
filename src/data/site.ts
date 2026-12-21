@@ -46,11 +46,28 @@ export const siteConfig = {
   ] satisfies ServiceTime[],
 
   liveStream: {
-    /** Replace with your channel's live URL (admin-editable in /adb). */
-    youtubeUrl: "https://www.youtube.com/@MountZionAssemblyRCCG/streams",
-    facebookUrl: "https://www.facebook.com/MountZionAssemblyRCCG/live",
-    youtubeEmbedUrl: "",
-    facebookEmbedUrl: "",
+    /**
+     * Live links, each tagged with its platform: "youtube" | "facebook" |
+     * "mixlr". Edited in /adb → Site & Live, where each link is checked
+     * against the platform selected before it can be added.
+     */
+    links: [
+      {
+        id: "youtube-live",
+        platform: "youtube",
+        url: "https://www.youtube.com/@MountZionAssemblyRCCG/streams",
+      },
+      {
+        id: "facebook-live",
+        platform: "facebook",
+        url: "https://www.facebook.com/MountZionAssemblyRCCG/live",
+      },
+      {
+        id: "mixlr-live",
+        platform: "mixlr",
+        url: "https://mixlr.com/mount-zion-assembly",
+      },
+    ],
     forceLive: false,
   },
 

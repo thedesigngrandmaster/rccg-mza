@@ -97,7 +97,7 @@ export default async function RootLayout({
       "@type": "Organization",
       name: siteConfig.church,
     },
-    sameAs: [settings.live.youtubeUrl, settings.live.facebookUrl],
+    sameAs: settings.live.links.map((link) => link.url),
     openingHoursSpecification: settings.services.map((service) => ({
       "@type": "OpeningHoursSpecification",
       dayOfWeek: `https://schema.org/${weekdayName(service.weekday)}`,

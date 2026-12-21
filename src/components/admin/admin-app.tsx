@@ -10,7 +10,9 @@ import {
   Check,
   CircleAlert,
   HeartHandshake,
+  KeyRound,
   LayoutDashboard,
+  Library,
   LoaderCircle,
   Lock,
   LogOut,
@@ -21,13 +23,14 @@ import { Brand } from "@/components/ui/brand";
 import type { SiteContent } from "@/lib/content-types";
 import { cn } from "@/lib/utils";
 import { AnnouncementsPanel } from "./announcements-panel";
+import { BooksPanel } from "./books-panel";
 import { EventsPanel } from "./events-panel";
 import { GivingPanel } from "./giving-panel";
 import { AdminOverview } from "./overview-panel";
 import { SermonsPanel } from "./sermons-panel";
 import { SettingsPanel } from "./settings-panel";
 import { ConfirmDialog } from "./ui";
-import type { SermonIntent, TabId, ToastTone } from "./types";
+import type { SermonIntent, TabId, ToastTone, UploadResult } from "./types";
 
 const NAV: {
   id: TabId;
@@ -39,6 +42,7 @@ const NAV: {
   { id: "sermons", label: "Sermons", icon: BookOpen, group: "Content" },
   { id: "events", label: "Events", icon: CalendarDays, group: "Content" },
   { id: "announcements", label: "Announcements", icon: Megaphone, group: "Content" },
+  { id: "books", label: "Books", icon: Library, group: "Content" },
   { id: "giving", label: "Giving", icon: HeartHandshake, group: "Settings" },
   { id: "site", label: "Site & Live", icon: Settings2, group: "Settings" },
 ];
@@ -52,9 +56,11 @@ const GROUPS: ("Workspace" | "Content" | "Settings")[] = [
 export function AdminApp({
   initialContent,
   today,
+  storageLabel,
 }: {
   initialContent: SiteContent;
   today: string;
+  storageLabel: string;
 }) {
   const router = useRouter();
   const [content, setContent] = useState<SiteContent>(initialContent);
@@ -68,6 +74,7 @@ export function AdminApp({
     tab: TabId;
     intent: SermonIntent;
   } | null>(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [toast, setToast] = useState<{
     id: number;
     message: string;
@@ -124,8 +131,8 @@ export function AdminApp({
     [notify],
   );
 
-  const uploadCover = useCallback(
-    async (file: File) => {
+  const uploadFile = useCallback(
+    async (file: File): Promise<UploadResult | null> => {
       const form = new FormData();
       form.append("file", file);
       try {
@@ -135,15 +142,23 @@ export function AdminApp({
         });
         const data = (await response.json().catch(() => ({}))) as {
           url?: string;
+          fileName?: string;
+          size?: number;
+          mime?: string;
           error?: string;
         };
         if (!response.ok || !data.url) {
-          throw new Error(data.error || "Could not upload that image.");
+          throw new Error(data.error || "Could not upload that file.");
         }
-        return data.url;
+        return {
+          url: data.url,
+          fileName: data.fileName || file.name,
+          size: data.size ?? file.size,
+          mime: data.mime ?? file.type,
+        };
       } catch (error) {
         notify(
-          error instanceof Error ? error.message : "Could not upload that image.",
+          error instanceof Error ? error.message : "Could not upload that file.",
           "error",
         );
         return null;
@@ -191,6 +206,7 @@ export function AdminApp({
     if (id === "sermons") return content.sermons.length;
     if (id === "events") return content.events.dated.length;
     if (id === "announcements") return content.announcements.length;
+    if (id === "books") return content.books.length;
     return undefined;
   };
 
@@ -202,7 +218,7 @@ export function AdminApp({
     onSave,
     onDirtyChange: setDirty,
     notify,
-    uploadCover,
+    uploadFile,
   };
 
   return (
@@ -292,7 +308,18 @@ export function AdminApp({
               <span className="font-medium text-foreground">/adb</span>. Never
               linked from the public site.
             </p>
+            <p className="mt-1.5 text-[11.5px] text-subtle">
+              Storage: {storageLabel}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setPasswordOpen(true)}
+            className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <KeyRound aria-hidden="true" className="size-4" />
+            Change password
+          </button>
           <div className="mt-3 flex items-center gap-2">
             <Link
               href="/"
@@ -336,6 +363,14 @@ export function AdminApp({
               >
                 <ArrowUpRight aria-hidden="true" className="size-[18px]" />
               </Link>
+              <button
+                type="button"
+                onClick={() => setPasswordOpen(true)}
+                aria-label="Change password"
+                className="inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <KeyRound aria-hidden="true" className="size-[18px]" />
+              </button>
               <button
                 type="button"
                 onClick={logout}
@@ -458,6 +493,9 @@ export function AdminApp({
           {tab === "announcements" ? (
             <AnnouncementsPanel key={`announcements-${navEpoch}`} {...panelProps} />
           ) : null}
+          {tab === "books" ? (
+            <BooksPanel key={`books-${navEpoch}`} {...panelProps} />
+          ) : null}
           {tab === "giving" ? (
             <GivingPanel key={`giving-${navEpoch}`} {...panelProps} />
           ) : null}
@@ -496,6 +534,10 @@ export function AdminApp({
         </div>
       ) : null}
 
+      {passwordOpen ? (
+        <PasswordDialog onClose={() => setPasswordOpen(false)} notify={notify} />
+      ) : null}
+
       {/* Discard confirmation when leaving a dirty editor via navigation */}
       <ConfirmDialog
         open={Boolean(pendingNav)}
@@ -513,6 +555,177 @@ export function AdminApp({
           window.scrollTo({ top: 0 });
         }}
       />
+    </div>
+  );
+}
+
+function PasswordDialog({
+  onClose,
+  notify,
+}: {
+  onClose: () => void;
+  notify: (message: string, tone?: ToastTone) => void;
+}) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    if (!current) {
+      setError("Enter your current password.");
+      return;
+    }
+    if (next.length < 8) {
+      setError("The new password needs at least 8 characters.");
+      return;
+    }
+    if (!/[A-Za-z]/.test(next) || !/\d/.test(next)) {
+      setError("Include at least one letter and one number.");
+      return;
+    }
+    if (next !== confirm) {
+      setError("The new passwords don’t match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/adb/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: current, newPassword: next }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        setError(data.error ?? "Could not change the password.");
+        setBusy(false);
+        return;
+      }
+      notify("Password changed. Use the new one next time you sign in.");
+      onClose();
+    } catch {
+      setError("Could not reach the server. Please try again.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-[#0b0b1a]/45 p-4 backdrop-blur-[2px] sm:items-center"
+    >
+      <form
+        onSubmit={submit}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="password-dialog-title"
+        className="animate-rise w-full max-w-md rounded-3xl border border-border bg-surface p-6 shadow-lift"
+      >
+        <h2
+          id="password-dialog-title"
+          className="text-lg font-semibold tracking-[-0.02em] text-foreground"
+        >
+          Change admin password
+        </h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">
+          Choose something only church staff know. Other signed-in devices will
+          be signed out.
+        </p>
+        <div className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="pw-current"
+              className="mb-1.5 block text-[13px] font-medium text-foreground"
+            >
+              Current password
+            </label>
+            <input
+              id="pw-current"
+              type="password"
+              autoComplete="current-password"
+              value={current}
+              onChange={(event) => setCurrent(event.target.value)}
+              className="h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-[15px] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-subtle focus:border-[color:var(--brand)] focus:ring-4 focus:ring-brand/10"
+              placeholder="Current password"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="pw-new"
+              className="mb-1.5 block text-[13px] font-medium text-foreground"
+            >
+              New password
+            </label>
+            <input
+              id="pw-new"
+              type="password"
+              autoComplete="new-password"
+              value={next}
+              onChange={(event) => setNext(event.target.value)}
+              className="h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-[15px] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-subtle focus:border-[color:var(--brand)] focus:ring-4 focus:ring-brand/10"
+              placeholder="At least 8 characters, a letter and a number"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="pw-confirm"
+              className="mb-1.5 block text-[13px] font-medium text-foreground"
+            >
+              Confirm new password
+            </label>
+            <input
+              id="pw-confirm"
+              type="password"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              className="h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-[15px] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-subtle focus:border-[color:var(--brand)] focus:ring-4 focus:ring-brand/10"
+              placeholder="Repeat the new password"
+            />
+          </div>
+        </div>
+        {error ? (
+          <p role="alert" className="mt-3 text-[13px] leading-relaxed text-danger">
+            {error}
+          </p>
+        ) : null}
+        <div className="mt-6 flex justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-medium text-foreground shadow-soft transition-colors hover:border-border-strong hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-cta px-4 text-sm font-medium text-cta-foreground shadow-soft transition-[background-color,transform] duration-200 hover:bg-cta-hover active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            {busy ? (
+              <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+            ) : null}
+            Update password
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

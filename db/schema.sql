@@ -14,3 +14,10 @@ CREATE TABLE IF NOT EXISTS uploads (
   bytes bytea NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Admin credential (scrypt hash set by the admin on first login).
+CREATE TABLE IF NOT EXISTS admin_auth (
+  id smallint PRIMARY KEY CHECK (id = 1),
+  password_hash text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

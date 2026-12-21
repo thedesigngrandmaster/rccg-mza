@@ -11,7 +11,8 @@ import {
   Plus,
 } from "lucide-react";
 import { SermonVisual } from "@/components/sermons/sermon-visual";
-import { FacebookIcon, YouTubeIcon } from "@/components/ui/social-icons";
+import { PlatformIcon } from "@/components/live/watch-live-buttons";
+import { livePlatformInfo } from "@/lib/live-platforms";
 import type { SiteContent } from "@/lib/content-types";
 import { sortEvents, sortSermons } from "@/lib/content-utils";
 import { getLiveStatus } from "@/lib/live";
@@ -279,37 +280,30 @@ export function AdminOverview({
               ))}
             </ul>
 
-            <div className="mt-4 space-y-2 border-t border-border pt-4">
-              <a
-                href={settings.live.youtubeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <YouTubeIcon className="size-4 shrink-0 text-[#d81810]" />
-                <span className="min-w-0 flex-1 truncate">
-                  {hostOf(settings.live.youtubeUrl)}
-                </span>
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-subtle"
-                />
-              </a>
-              <a
-                href={settings.live.facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <FacebookIcon className="size-4 shrink-0 text-[#1877f2]" />
-                <span className="min-w-0 flex-1 truncate">
-                  {hostOf(settings.live.facebookUrl)}
-                </span>
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-subtle"
-                />
-              </a>
+            <div className="mt-4 space-y-1 border-t border-border pt-4">
+              {settings.live.links.map((link) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[13px] text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <PlatformIcon platform={link.platform} className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {livePlatformInfo(link.platform).label}: {hostOf(link.url)}
+                  </span>
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-subtle"
+                  />
+                </a>
+              ))}
+              {settings.live.links.length === 0 ? (
+                <p className="px-2 text-[13px] text-muted">
+                  No live links yet. Add one under Site &amp; Live.
+                </p>
+              ) : null}
             </div>
 
             {settings.live.forceLive ? (
