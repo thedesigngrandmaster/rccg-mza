@@ -7,9 +7,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-// Both stay under Vercel's serverless request-body limit (~4.5 MB).
+// Stays under Vercel's serverless request-body limit (~4.5 MB).
 const IMAGE_MAX = 4 * 1024 * 1024;
-const BOOK_MAX = 4 * 1024 * 1024;
 
 interface FileType {
   ext: string;
@@ -49,19 +48,6 @@ const TYPES: Record<string, FileType> = {
     max: IMAGE_MAX,
     matches: (b) => b.length > 12 && b.toString("ascii", 4, 8) === "ftyp" && /avi[fs]/.test(b.toString("ascii", 8, 12)),
   },
-  "application/pdf": {
-    ext: "pdf",
-    prefix: "book",
-    max: BOOK_MAX,
-    matches: (b) => b.length > 8 && b.toString("ascii", 0, 5) === "%PDF-",
-  },
-  "application/epub+zip": {
-    ext: "epub",
-    prefix: "book",
-    max: BOOK_MAX,
-    // EPUB is a ZIP container; require the ZIP signature.
-    matches: (b) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04,
-  },
 };
 
 export async function POST(request: Request) {
@@ -94,7 +80,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Unsupported file type. Use a PNG, JPG, WebP, AVIF or GIF image, or a PDF or EPUB book.",
+          "Unsupported file type. Use a PNG, JPG, WebP, AVIF or GIF image.",
       },
       { status: 415, headers: NO_STORE },
     );
@@ -111,14 +97,14 @@ export async function POST(request: Request) {
   // Trust the bytes, not just the browser-declared MIME type.
   if (!type.matches(bytes)) {
     return NextResponse.json(
-      { error: "That file doesn’t look like a valid image or book file." },
+      { error: "That file doesn’t look like a valid image." },
       { status: 415, headers: NO_STORE },
     );
   }
 
   try {
-    // Stored in Postgres or Vercel Blob when configured, otherwise .data/uploads.
-    // Served back through the /uploads/[name] route handler.
+    // Cover images only: stored in Postgres or Vercel Blob when configured,
+    // otherwise .data/uploads, and served via the /uploads/[name] route.
     const name = `${type.prefix}-${Date.now()}-${randomBytes(4).toString("hex")}.${type.ext}`;
     await putUpload(name, file.type, bytes);
     return NextResponse.json(

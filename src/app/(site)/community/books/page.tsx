@@ -9,6 +9,7 @@ import {
   featuredBook,
   groupBooksByYear,
   isCurrentMonth,
+  isExternalBookDownload,
   monthLabel,
 } from "@/lib/books";
 import { getContent } from "@/lib/content";
@@ -44,6 +45,7 @@ export default async function CommunityBooksPage() {
 
   const featuredHref = featured ? bookDownloadHref(featured) : null;
   const featuredFile = featured ? bookFileLabel(featured) : "";
+  const featuredExternal = featured ? isExternalBookDownload(featured) : false;
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 md:px-8 md:pt-12">
@@ -95,7 +97,9 @@ export default async function CommunityBooksPage() {
                 {featuredHref ? (
                   <a
                     href={featuredHref}
-                    download
+                    {...(featuredExternal
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : { download: true })}
                     className="inline-flex h-12 items-center gap-2 rounded-xl bg-cta px-5 text-[15px] font-medium text-cta-foreground shadow-soft transition-[background-color,transform] duration-200 hover:bg-cta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     <Download aria-hidden="true" className="size-[18px]" />

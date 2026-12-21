@@ -49,8 +49,8 @@ separate server to host.
 
 | Layer | What it is | Where it runs |
 | --- | --- | --- |
-| **API / backend** | Next.js route handlers: `/api/adb/setup`, `/login`, `/logout`, `/password`, `/content` (GET/PUT), `/upload`, plus `/uploads/[name]` for serving uploaded covers and book files | On Vercel, inside the same deployment |
-| **Storage** | One content document (`jsonb` / JSON), uploaded files (covers and PDF/EPUB books up to 4 MB each, MIME + magic-byte validated) and the scrypt-hashed admin credential | **Vercel Blob** (private store), **Postgres**, or local files for self-hosting |
+| **API / backend** | Next.js route handlers: `/api/adb/setup`, `/login`, `/logout`, `/password`, `/content` (GET/PUT), `/upload`, plus `/uploads/[name]` for serving uploaded cover images | On Vercel, inside the same deployment |
+| **Storage** | One content document (`jsonb` / JSON), uploaded cover images (up to 4 MB, MIME + magic-byte validated) and the scrypt-hashed admin credential. Book files live on **Google Drive** and are linked, not stored here. | **Vercel Blob** (private store), **Postgres**, or local files for self-hosting |
 | **Auth** | scrypt password hash + HMAC-signed, HTTP-only session cookie verified on every admin request | Same deployment |
 
 ### Storage drivers (`src/lib/content.ts`)
@@ -122,9 +122,12 @@ address bar.
   regular gatherings list.
 - **Announcements** — write, pin, edit, delete.
 - **Books** — manage the youth reading list: title, author, month and year,
-  description, optional cover image, and a PDF/EPUB upload (up to 4 MB,
-  checked by file signature). Books are grouped by year and month on the
-  public page; the current month’s book is featured.
+  description, optional cover image, and a **Google Drive link** for the book
+  file. Links are validated (drive.google.com file links, not folders) and
+  saved so the public Download button fetches the file straight from Google
+  Drive using its direct-download URL — book files never use this site’s
+  storage. Books are grouped by year and month on the public page; the current
+  month’s book is featured.
 - **Giving** — bank name, account name, account number, reference note and a
   **Publish** switch (off shows the “coming soon” notice on `/give`).
 - **Site & Live** — live links with an explicit platform picker: choose
@@ -169,9 +172,13 @@ The seed reading list lives in `src/data/books.ts` (demo titles such as *The
 50th Law*, *The 48 Laws of Power*, *The 7 Habits of Highly Effective People*,
 *Life's Greatest Secret* and *Atomic Habits*). The files in `public/books/`
 are **tiny clearly-marked placeholder PDFs** — no copyrighted books are
-bundled. Upload licensed or public-domain copies in `/adb → Books`, which
-replace the download in place and are served by `/uploads/[name]` with an
-attachment header.
+bundled. In `/adb → Books`, paste a Google Drive link for each real book
+(shared as “Anyone with the link can view”); the public Download button then
+opens Google Drive’s direct download in a new tab. Accepted link formats
+include `drive.google.com/file/d/<id>/view`, `/open?id=<id>` and
+`/uc?id=<id>`; folder links and non-Drive URLs are rejected with a clear
+message. If a Drive file is very large, Google may show its own confirmation
+page before the download starts.
 
 ---
 
@@ -224,7 +231,7 @@ src/
 │  ├─ (site)/                 # public site: home, sermons, community, give, contact, visit
 │  ├─ adb/page.tsx            # Parish Studio (first-run setup, login or dashboard)
 │  ├─ api/adb/                # setup, login, logout, password, content, upload
-│  ├─ uploads/[name]/route.ts # serves uploaded covers/books (Blob, Postgres or .data/uploads)
+│  ├─ uploads/[name]/route.ts # serves uploaded covers (Blob, Postgres or .data/uploads)
 │  ├─ sitemap.ts, robots.ts, icon.png, apple-icon.png, globals.css
 ├─ components/
 │  ├─ admin/                  # admin-app, admin-login, admin-setup, panels, ui primitives
@@ -285,9 +292,10 @@ Previews from 21st.dev used for layout inspiration only (no code copied):
   `mza-parish-studio` is already linked; or set `DATABASE_URL`), and optionally
   set `ADMIN_SECRET` and `COOKIE_SECURE`.
 - Open `/adb` and create the admin password (there is no default password).
-- Replace the placeholder files in `public/books/` with licensed copies from
-  `/adb → Books`, and replace `public/media/sermon-sample.mp4` seed sermons
-  with real recordings or YouTube/Facebook links in `/adb`.
+- Replace the placeholder demo books with real Google Drive links in
+  `/adb → Books` (each book can keep or drop the bundled placeholder), and
+  replace `public/media/sermon-sample.mp4` seed sermons with real recordings
+  or YouTube/Facebook links in `/adb`.
 - Enter and publish the real bank details in `/adb → Giving`.
 - Update the seed live links (YouTube, Facebook and Mixlr) and WhatsApp link in
   `/adb → Site & Live`, and `siteConfig.url` in `src/data/site.ts`.

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  ArrowUpRight,
+  Check,
   Download,
   Pencil,
   Plus,
@@ -17,11 +19,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   BOOK_MONTHS,
-  bookDownloadHref,
   bookFileLabel,
-  formatFileSize,
   isCurrentMonth,
+  isLocalBookFile,
   monthLabel,
+  parseGoogleDriveLink,
   sortBooks,
 } from "@/lib/books";
 import { slugify } from "@/lib/content-utils";
@@ -44,10 +46,10 @@ interface BookDraft {
   month: string;
   description: string;
   coverImage: string;
-  fileUrl: string;
-  fileName: string;
-  fileSize: number | null;
-  fileType: string;
+  /** Google Drive share/download link pasted by the admin. */
+  driveUrl: string;
+  /** Bundled placeholder or legacy upload kept until replaced/removed. */
+  localFileUrl: string;
 }
 
 function nowLagos() {
@@ -64,14 +66,13 @@ function blankDraft(): BookDraft {
     month: String(month),
     description: "",
     coverImage: "",
-    fileUrl: "",
-    fileName: "",
-    fileSize: null,
-    fileType: "",
+    driveUrl: "",
+    localFileUrl: "",
   };
 }
 
 function draftFrom(book: Book): BookDraft {
+  const local = Boolean(book.fileUrl && isLocalBookFile(book.fileUrl));
   return {
     title: book.title,
     author: book.author,
@@ -79,17 +80,9 @@ function draftFrom(book: Book): BookDraft {
     month: String(book.month),
     description: book.description,
     coverImage: book.coverImage ?? "",
-    fileUrl: book.fileUrl ?? "",
-    fileName: book.fileName ?? "",
-    fileSize: book.fileSize ?? null,
-    fileType: book.fileType ?? "",
+    driveUrl: book.fileUrl && !local ? book.fileUrl : "",
+    localFileUrl: local && book.fileUrl ? book.fileUrl : "",
   };
-}
-
-function typeFromMime(mime: string, fileName: string) {
-  if (mime === "application/pdf" || /\.pdf$/i.test(fileName)) return "PDF";
-  if (mime === "application/epub+zip" || /\.epub$/i.test(fileName)) return "EPUB";
-  return "FILE";
 }
 
 export function BooksPanel({
@@ -108,7 +101,6 @@ export function BooksPanel({
   const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
-  const [uploadingFile, setUploadingFile] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
 
   const dirty =
@@ -164,27 +156,22 @@ export function BooksPanel({
     setErrors({});
   };
 
-  const handleBookFile = async (file: File | null) => {
-    if (!file) return;
-    setUploadingFile(true);
-    const result = await uploadFile(file);
-    setUploadingFile(false);
-    if (!result) return;
-    update({
-      fileUrl: result.url,
-      fileName: result.fileName,
-      fileSize: result.size,
-      fileType: typeFromMime(result.mime, result.fileName),
-    });
-    notify("Book file uploaded. Save the book to publish it.");
-  };
-
   const handleCoverFile = async (file: File | null) => {
     if (!file) return;
     setUploadingCover(true);
     const result = await uploadFile(file);
     setUploadingCover(false);
     if (result?.url) update({ coverImage: result.url });
+  };
+
+  const checkDriveUrl = () => {
+    if (!draft) return;
+    const value = draft.driveUrl.trim();
+    if (!value) return;
+    const check = parseGoogleDriveLink(value);
+    if (!check.ok) {
+      setErrors((prev) => ({ ...prev, driveUrl: check.error }));
+    }
   };
 
   const saveDraft = async () => {
@@ -200,6 +187,9 @@ export function BooksPanel({
       nextErrors.year = "Enter a four-digit year, e.g. 2026.";
     if (!Number.isInteger(month) || month < 1 || month > 12)
       nextErrors.month = "Choose a month.";
+    const driveInput = draft.driveUrl.trim();
+    const drive = driveInput ? parseGoogleDriveLink(driveInput) : null;
+    if (drive && !drive.ok) nextErrors.driveUrl = drive.error;
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       notify("Please fix the highlighted fields.", "error");
@@ -215,6 +205,10 @@ export function BooksPanel({
       while (content.books.some((book) => book.id === id)) id = `${base}-${n++}`;
     }
 
+    const existingBook = originalId
+      ? content.books.find((item) => item.id === originalId) ?? null
+      : null;
+
     const book: Book = {
       id,
       title,
@@ -223,11 +217,22 @@ export function BooksPanel({
       month,
       description: draft.description.trim(),
       ...(draft.coverImage.trim() ? { coverImage: draft.coverImage.trim() } : {}),
-      ...(draft.fileUrl.trim() ? { fileUrl: draft.fileUrl.trim() } : {}),
-      ...(draft.fileName.trim() ? { fileName: draft.fileName.trim() } : {}),
-      ...(draft.fileSize && draft.fileSize > 0 ? { fileSize: draft.fileSize } : {}),
-      ...(draft.fileType.trim() ? { fileType: draft.fileType.trim().toUpperCase() } : {}),
     };
+    if (drive && drive.ok) {
+      // Google Drive link: stored canonically, downloaded directly from Drive.
+      book.fileUrl = drive.viewUrl;
+    } else if (
+      draft.localFileUrl &&
+      isLocalBookFile(draft.localFileUrl) &&
+      existingBook &&
+      existingBook.fileUrl === draft.localFileUrl
+    ) {
+      // Keep the bundled placeholder / legacy upload already on the record.
+      book.fileUrl = draft.localFileUrl;
+      if (existingBook.fileName) book.fileName = existingBook.fileName;
+      if (existingBook.fileSize) book.fileSize = existingBook.fileSize;
+      if (existingBook.fileType) book.fileType = existingBook.fileType;
+    }
 
     const books = originalId
       ? content.books.map((item) => (item.id === originalId ? book : item))
@@ -239,7 +244,15 @@ export function BooksPanel({
     );
     if (ok) {
       setOriginalId(id);
-      const nextDraft: BookDraft = { ...draft, title, author, year: String(year), month: String(month) };
+      const nextDraft: BookDraft = {
+        ...draft,
+        title,
+        author,
+        year: String(year),
+        month: String(month),
+        driveUrl: drive && drive.ok ? drive.viewUrl : "",
+        localFileUrl: drive && drive.ok ? "" : draft.localFileUrl,
+      };
       setDraft(nextDraft);
       setBaseline(JSON.stringify(nextDraft));
       setErrors({});
@@ -259,6 +272,18 @@ export function BooksPanel({
 
   /* ---------------------------------------------------------- Editor */
   if (view === "edit" && draft) {
+    const originalBook = originalId
+      ? content.books.find((item) => item.id === originalId) ?? null
+      : null;
+    const driveCheck = draft.driveUrl.trim()
+      ? parseGoogleDriveLink(draft.driveUrl)
+      : null;
+    const drivePreview = driveCheck && driveCheck.ok ? driveCheck : null;
+    const previewFileText = drivePreview
+      ? "Google Drive ready"
+      : draft.localFileUrl
+        ? `${originalBook?.fileType || "File"} ready`
+        : "File coming soon";
     const preview: Book = {
       id: originalId ?? "preview",
       title: draft.title.trim() || "Book title",
@@ -287,7 +312,7 @@ export function BooksPanel({
             <Button
               size="md"
               onClick={saveDraft}
-              disabled={saving || uploadingFile || uploadingCover || !dirty}
+              disabled={saving || uploadingCover || !dirty}
             >
               {saving ? (
                 <>
@@ -309,8 +334,8 @@ export function BooksPanel({
           </h1>
           <p className="mt-1.5 text-sm text-muted">
             {originalId
-              ? "Update the details, swap the file, or change the month it belongs to."
-              : "Add a book to the youth reading list. Visitors can download it from Community → Books."}
+              ? "Update the details, swap the Google Drive link, or change the month it belongs to."
+              : "Add a book to the youth reading list. Paste its Google Drive link so visitors can download it from Community → Books."}
           </p>
         </div>
 
@@ -392,87 +417,95 @@ export function BooksPanel({
 
             <section className={cn(cardClass, "p-5 sm:p-6")}>
               <h2 className="text-[15px] font-semibold text-foreground">
-                Book file
+                Google Drive link
               </h2>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                Upload the PDF or EPUB members will download. If no file is
-                uploaded yet, the book is listed with “File coming soon”.
+                Paste the book&apos;s Google Drive link. Visitors download
+                straight from Google Drive, so books never take up storage
+                here. In Drive, share the file as{" "}
+                <span className="font-medium text-foreground">
+                  “Anyone with the link can view”
+                </span>
+                .
               </p>
 
-              {draft.fileUrl ? (
+              <div className="mt-4">
+                <Field
+                  label="Google Drive link"
+                  htmlFor="b-drive"
+                  error={errors.driveUrl}
+                  hint={
+                    drivePreview
+                      ? "Link ready. The public Download button opens this file directly from Google Drive."
+                      : "Works with Drive share links like drive.google.com/file/d/…/view. Leave blank to show “File coming soon”."
+                  }
+                  optional
+                >
+                  <TextInput
+                    id="b-drive"
+                    value={draft.driveUrl}
+                    onChange={(event) =>
+                      update({ driveUrl: event.target.value })
+                    }
+                    onBlur={checkDriveUrl}
+                    placeholder="https://drive.google.com/file/d/…/view?usp=sharing"
+                    inputMode="url"
+                    invalid={Boolean(errors.driveUrl)}
+                  />
+                </Field>
+              </div>
+
+              {drivePreview ? (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-muted p-4">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {draft.fileName || "Book file"}
-                    </p>
-                    <p className="mt-0.5 text-[12.5px] text-muted">
-                      {[draft.fileType, formatFileSize(draft.fileSize ?? undefined)]
-                        .filter(Boolean)
-                        .join(", ") || "Uploaded file"}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-green-soft text-green">
+                      <Check aria-hidden="true" className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">
+                        Google Drive link ready
+                      </p>
+                      <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+                        Downloads open from Google Drive in a new tab.
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {draft.fileUrl.startsWith("/uploads/") ? (
-                      <a
-                        href={bookDownloadHref({ ...preview, fileUrl: draft.fileUrl, fileName: draft.fileName, fileType: draft.fileType }) ?? draft.fileUrl}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground shadow-soft transition-colors hover:border-border-strong hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <Download aria-hidden="true" className="size-3.5" />
-                        Download
-                      </a>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        update({
-                          fileUrl: "",
-                          fileName: "",
-                          fileSize: null,
-                          fileType: "",
-                        })
-                      }
-                      aria-label="Remove book file"
-                      className="inline-flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Trash2 aria-hidden="true" className="size-4" />
-                    </button>
-                  </div>
+                  <a
+                    href={drivePreview.viewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium text-foreground shadow-soft transition-colors hover:border-border-strong hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Open in Drive
+                    <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                  </a>
                 </div>
               ) : null}
 
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <label
-                  className={cn(
-                    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-medium text-foreground shadow-soft transition-colors hover:border-border-strong hover:bg-surface-muted focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-surface",
-                    uploadingFile && "pointer-events-none opacity-60",
-                  )}
-                >
-                  {uploadingFile ? (
-                    <Spinner />
-                  ) : (
-                    <Upload aria-hidden="true" className="size-4" />
-                  )}
-                  {uploadingFile
-                    ? "Uploading…"
-                    : draft.fileUrl
-                      ? "Replace file"
-                      : "Upload PDF or EPUB"}
-                  <input
-                    type="file"
-                    accept=".pdf,.epub,application/pdf,application/epub+zip"
-                    className="sr-only"
-                    disabled={uploadingFile}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0] ?? null;
-                      event.currentTarget.value = "";
-                      void handleBookFile(file);
-                    }}
-                  />
-                </label>
-                <p className="text-[12.5px] leading-relaxed text-subtle">
-                  PDF or EPUB, up to 4 MB.
-                </p>
-              </div>
+              {draft.localFileUrl && !drivePreview ? (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-muted p-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {originalBook?.fileName ||
+                        draft.localFileUrl.split("/").pop()}
+                    </p>
+                    <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+                      {draft.localFileUrl.startsWith("/books/")
+                        ? "Bundled placeholder file"
+                        : "Previously uploaded file"}{" "}
+                      in use. Paste a Google Drive link above to replace it.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => update({ localFileUrl: "" })}
+                    aria-label="Remove current file"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+              ) : null}
             </section>
 
             <section className={cn(cardClass, "p-5 sm:p-6")}>
@@ -569,9 +602,7 @@ export function BooksPanel({
                     ) : null}
                     <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-1 text-[12px] font-medium text-muted">
                       <Download aria-hidden="true" className="size-3.5" />
-                      {draft.fileUrl
-                        ? `${draft.fileType || "FILE"} ready`
-                        : "File coming soon"}
+                      {previewFileText}
                     </p>
                   </div>
                 </div>
@@ -612,9 +643,9 @@ export function BooksPanel({
             Books
           </h1>
           <p className="mt-2 max-w-xl text-pretty text-[15px] leading-relaxed text-muted">
-            The youth community reads one book each month. Upload the book file
-            and cover here; the congregation can download it from Community →
-            Books, grouped by year and month.
+            The youth community reads one book each month. Add each pick and
+            its Google Drive link here; the congregation can download it from
+            Community → Books, grouped by year and month.
           </p>
         </div>
         <div className="flex shrink-0">
@@ -692,8 +723,8 @@ export function BooksPanel({
             No books on the reading list yet
           </p>
           <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-muted">
-            Add the first monthly pick, upload the book file, and it will appear
-            on Community → Books.
+            Add the first monthly pick and its Google Drive link, and it will
+            appear on Community → Books.
           </p>
           <div className="mt-5 flex justify-center">
             <Button size="md" onClick={openNew}>

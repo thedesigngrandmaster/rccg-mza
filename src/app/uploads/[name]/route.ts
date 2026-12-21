@@ -18,9 +18,9 @@ const TYPES: Record<string, string> = {
 const SAFE_NAME = /^[a-z0-9][a-z0-9._-]{2,120}\.(png|jpe?g|webp|gif|avif|pdf|epub)$/i;
 
 /**
- * Serves admin-uploaded files (cover images and PDF/EPUB books) from the
- * active storage driver. Filenames are unique, so responses are immutable.
- * Add `?download=My%20Book.pdf` to send the file as an attachment.
+ * Serves admin-uploaded cover images (plus any legacy PDF/EPUB uploads) from
+ * the active storage driver. Filenames are unique, so responses are immutable.
+ * Add `?download=My%20File.pdf` to send the file as an attachment.
  */
 export async function GET(
   request: Request,

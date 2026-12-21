@@ -19,6 +19,7 @@ import type { Sermon, ServiceTime } from "@/types";
 import type { Book, SiteContent } from "./content-types";
 import { slugify } from "./content-utils";
 import { isLivePlatform, validateLiveUrl, type LiveLink } from "./live-platforms";
+import { isLocalBookFile, parseGoogleDriveLink } from "./books";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "content.json");
@@ -169,10 +170,25 @@ function normalizeBooks(raw: unknown): Book[] {
     const fileType = optionalStr(x.fileType);
     const fileSize = Number(x.fileSize);
     if (coverImage) book.coverImage = coverImage;
-    if (fileUrl) book.fileUrl = fileUrl;
-    if (fileName) book.fileName = fileName;
-    if (fileType) book.fileType = fileType.toUpperCase();
-    if (Number.isFinite(fileSize) && fileSize > 0) book.fileSize = Math.round(fileSize);
+    if (fileUrl) {
+      if (isLocalBookFile(fileUrl)) {
+        // Bundled placeholder or legacy upload.
+        book.fileUrl = fileUrl;
+        if (fileName) book.fileName = fileName;
+        if (fileType) book.fileType = fileType.toUpperCase();
+        if (Number.isFinite(fileSize) && fileSize > 0) {
+          book.fileSize = Math.round(fileSize);
+        }
+      } else {
+        const drive = parseGoogleDriveLink(fileUrl);
+        if (!drive.ok) {
+          throw new Error(`“${title}” has an invalid book link. ${drive.error}`);
+        }
+        // Store the canonical Drive view URL; the public site converts it to
+        // Google's direct-download URL, so files use no storage here.
+        book.fileUrl = drive.viewUrl;
+      }
+    }
     return book;
   });
 }

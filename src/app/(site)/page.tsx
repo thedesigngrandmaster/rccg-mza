@@ -15,6 +15,7 @@ import {
   bookDownloadHref,
   bookFileLabel,
   featuredBook,
+  isExternalBookDownload,
   monthLabel,
 } from "@/lib/books";
 import { getContent } from "@/lib/content";
@@ -26,6 +27,7 @@ export default async function HomePage() {
   const featured = featuredBook(books);
   const featuredHref = featured ? bookDownloadHref(featured) : null;
   const featuredFile = featured ? bookFileLabel(featured) : "";
+  const featuredExternal = featured ? isExternalBookDownload(featured) : false;
   const sorted = sortSermons(sermons);
   const latest = sorted[0] ?? null;
   const recent = latest
@@ -227,7 +229,9 @@ export default async function HomePage() {
                 {featuredHref ? (
                   <a
                     href={featuredHref}
-                    download
+                    {...(featuredExternal
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : { download: true })}
                     className="inline-flex h-11 items-center gap-2 rounded-xl bg-cta px-5 text-[15px] font-medium text-cta-foreground shadow-soft transition-[background-color,transform] duration-200 hover:bg-cta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     <Download aria-hidden="true" className="size-4" />

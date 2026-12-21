@@ -1,6 +1,10 @@
 import { Download } from "lucide-react";
 import type { Book } from "@/lib/content-types";
-import { bookDownloadHref, bookFileLabel } from "@/lib/books";
+import {
+  bookDownloadHref,
+  bookFileLabel,
+  isExternalBookDownload,
+} from "@/lib/books";
 import { cn } from "@/lib/utils";
 import { BookCover } from "./book-cover";
 
@@ -17,6 +21,7 @@ export function BookCard({
 }) {
   const href = bookDownloadHref(book);
   const fileLabel = bookFileLabel(book);
+  const external = isExternalBookDownload(book);
 
   return (
     <article
@@ -40,7 +45,9 @@ export function BookCard({
           {href ? (
             <a
               href={href}
-              download
+              {...(external
+                ? { target: "_blank", rel: "noopener noreferrer" }
+                : { download: true })}
               className="inline-flex h-9 items-center gap-2 rounded-lg bg-cta px-3.5 text-[13px] font-medium text-cta-foreground shadow-soft transition-[background-color,transform] duration-200 hover:bg-cta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <Download aria-hidden="true" className="size-3.5" />

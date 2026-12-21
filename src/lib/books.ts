@@ -26,23 +26,117 @@ export function formatFileSize(bytes?: number) {
   return `${Math.round(bytes / (1024 * 102.4)) / 10} MB`;
 }
 
-/** e.g. "PDF, 1.3 KB" */
+/**
+ * Recognises a Google Drive file link and derives its direct-download URL.
+ * Accepts the usual share forms:
+ *   https://drive.google.com/file/d/<id>/view?usp=sharing
+ *   https://drive.google.com/open?id=<id>
+ *   https://drive.google.com/uc?id=<id>&export=download
+ *   https://docs.google.com/file/d/<id>/view
+ * Folder links and non-Drive URLs are rejected with an admin-friendly message.
+ */
+export type GoogleDriveLink =
+  | { ok: true; id: string; viewUrl: string; downloadUrl: string }
+  | { ok: false; error: string };
+
+export function parseGoogleDriveLink(raw: string): GoogleDriveLink {
+  const value = raw.trim();
+  if (!value) {
+    return { ok: false, error: "Paste a Google Drive link first." };
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return {
+      ok: false,
+      error: "Enter the full Google Drive link, starting with https://.",
+    };
+  }
+  if (url.protocol !== "https:") {
+    return { ok: false, error: "Use the https:// version of the Google Drive link." };
+  }
+  const host = url.hostname.toLowerCase();
+  const allowedHost =
+    host === "drive.google.com" ||
+    host === "docs.google.com" ||
+    host === "drive.usercontent.google.com";
+  if (!allowedHost) {
+    return {
+      ok: false,
+      error:
+        "That isn't a Google Drive link. Open the book in Google Drive, share it, and paste that link.",
+    };
+  }
+  const path = url.pathname;
+  if (/\/folders?\//i.test(path) || path.replace(/\/+$/, "") === "/drive/folders") {
+    return {
+      ok: false,
+      error:
+        "That's a Google Drive folder link. Open the book file itself, copy its share link, and paste that instead.",
+    };
+  }
+  const fromPath = path.match(/\/file\/d\/([A-Za-z0-9_-]+)/);
+  const id = fromPath?.[1] ?? url.searchParams.get("id") ?? "";
+  if (!id) {
+    return {
+      ok: false,
+      error:
+        "That link doesn't point to a file in Google Drive. Open the book file in Drive and copy its share link (it contains /file/d/…).",
+    };
+  }
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) {
+    return {
+      ok: false,
+      error: "That Google Drive file link looks incomplete. Copy the share link again.",
+    };
+  }
+  return {
+    ok: true,
+    id,
+    viewUrl: `https://drive.google.com/file/d/${id}/view`,
+    downloadUrl: `https://drive.google.com/uc?export=download&id=${id}`,
+  };
+}
+
+/** Bundled demo files (`/books/…`) and legacy uploads (`/uploads/…`). */
+export function isLocalBookFile(url: string) {
+  return /^\/(books|uploads)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(pdf|epub)$/i.test(url);
+}
+
+export function isGoogleDriveBook(book: Pick<Book, "fileUrl">) {
+  return Boolean(book.fileUrl && parseGoogleDriveLink(book.fileUrl).ok);
+}
+
+/** e.g. "PDF, 1.3 KB" for bundled files, "Google Drive" for Drive links. */
 export function bookFileLabel(book: Book) {
+  if (isGoogleDriveBook(book)) return "Google Drive";
   const parts = [book.fileType?.toUpperCase(), formatFileSize(book.fileSize)].filter(
     Boolean,
   );
   return parts.join(", ");
 }
 
-/** Download link; uploaded files get an attachment header via ?download=. */
+/**
+ * Download link. Google Drive links become direct-download URLs served by
+ * Google (so files never touch this site's storage); legacy uploaded files
+ * get an attachment header via ?download=.
+ */
 export function bookDownloadHref(book: Book) {
   if (!book.fileUrl) return null;
+  const drive = parseGoogleDriveLink(book.fileUrl);
+  if (drive.ok) return drive.downloadUrl;
   const fallbackName = `${book.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${(book.fileType || "pdf").toLowerCase()}`;
   const name = book.fileName || fallbackName;
   if (book.fileUrl.startsWith("/uploads/")) {
     return `${book.fileUrl}?download=${encodeURIComponent(name)}`;
   }
   return book.fileUrl;
+}
+
+/** True when the download is hosted away from this site (open in a new tab). */
+export function isExternalBookDownload(book: Book) {
+  return isGoogleDriveBook(book);
 }
 
 /** Newest first: by year, then month. */

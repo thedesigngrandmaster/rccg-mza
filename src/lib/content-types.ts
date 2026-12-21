@@ -43,8 +43,13 @@ export interface Book {
   description: string;
   /** Optional uploaded cover image (path or URL). */
   coverImage?: string;
-  /** Downloadable file (uploaded via /uploads or a static /books path). */
+  /**
+   * Download link: a Google Drive file link (stored as its canonical
+   * /file/d/<id>/view URL and turned into a direct download on the public
+   * site), or a bundled `/books/…` placeholder / legacy `/uploads/…` path.
+   */
   fileUrl?: string;
+  /** Bundled-file metadata only (legacy uploads / demo placeholders). */
   fileName?: string;
   fileSize?: number;
   fileType?: string;

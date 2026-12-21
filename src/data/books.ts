@@ -2,8 +2,9 @@ import type { Book } from "@/lib/content-types";
 
 /**
  * Demo reading list for the Youth Community's "book of the month" (editable
- * in /adb → Books). The linked PDFs are small placeholder files in
- * public/books/ — upload the parish's real copies in Parish Studio.
+ * in /adb → Books). The linked PDFs are tiny placeholder files in
+ * public/books/ — replace them with each book's Google Drive link in Parish
+ * Studio.
  */
 export const books: Book[] = [
   {
