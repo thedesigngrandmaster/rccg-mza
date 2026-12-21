@@ -1,0 +1,479 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Mount Zion Assembly — design tokens
+   Palette is drawn from the parish crest:
+     crest red    #D81810  → --accent / --live (used sparingly)
+     crest indigo #181060  → --brand / --cta (primary actions & links)
+     crest green  #088830  → --green (WhatsApp / confirmations)
+   Light: warm paper surfaces. Dark: deep ink-indigo surfaces.
+--------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  --background: #f4f5f8;
+  --surface: #ffffff;
+  --surface-muted: #e9ecf1;
+  --foreground: #0e111c;
+  --muted: #4e5462;
+  --subtle: #5d6372;
+  --border: #dfe2e8;
+  --border-strong: #c7ccd6;
+
+  --brand: #1a1468;
+  --brand-soft: #eae9f6;
+  --brand-foreground: #f8f7f3;
+
+  --cta: #1a1468;
+  --cta-hover: #120e4f;
+  --cta-foreground: #f8f7f3;
+
+  --accent: #c2171d;
+  --accent-soft: #fbeae8;
+  --live: #c2171d;
+  --live-foreground: #ffffff;
+
+  --green: #128040;
+  --green-hover: #0e6c36;
+  --green-soft: #e6f3ea;
+
+  --ring: #3b34a8;
+  --header: rgba(244, 245, 248, 0.84);
+  --player: #07060f;
+  --danger: #b3261e;
+  --success: #128040;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #090a12;
+  --surface: #11121d;
+  --surface-muted: #191b29;
+  --foreground: #f2f1ec;
+  --muted: #a6a8b6;
+  --subtle: #7c7f90;
+  --border: #232536;
+  --border-strong: #32354a;
+
+  --brand: #a9b2ff;
+  --brand-soft: rgba(140, 152, 255, 0.13);
+  --brand-foreground: #0b0b1a;
+
+  --cta: #f2f1ec;
+  --cta-hover: #ffffff;
+  --cta-foreground: #0d0e1a;
+
+  --accent: #ff8f86;
+  --accent-soft: rgba(255, 110, 100, 0.12);
+  --live: #c2171d;
+  --live-foreground: #ffffff;
+
+  --green: #5fd08a;
+  --green-hover: #79dda0;
+  --green-soft: rgba(95, 208, 138, 0.12);
+
+  --ring: #a9b2ff;
+  --header: rgba(9, 10, 18, 0.8);
+  --player: #04040a;
+  --danger: #f2867d;
+  --success: #5fd08a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: var(--brand-foreground);
+
+  --color-cta: var(--cta);
+  --color-cta-hover: var(--cta-hover);
+  --color-cta-foreground: var(--cta-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+
+  --color-green: var(--green);
+  --color-green-hover: var(--green-hover);
+  --color-green-soft: var(--green-soft);
+
+  --color-ring: var(--ring);
+  --color-header: var(--header);
+  --color-player: var(--player);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --shadow-soft: 0 1px 2px rgba(16, 16, 24, 0.04),
+    0 8px 24px -12px rgba(16, 16, 24, 0.12);
+  --shadow-lift: 0 2px 4px rgba(16, 16, 24, 0.05),
+    0 18px 40px -18px rgba(16, 16, 24, 0.22);
+  --shadow-pill: 0 1px 2px rgba(16, 16, 24, 0.06),
+    0 12px 32px -10px rgba(16, 16, 24, 0.18);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: var(--brand);
+    color: var(--brand-foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+  }
+
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Dismissed homepage announcement (class set before paint by the boot script) */
+html.announcement-dismissed .announcement-bar {
+  display: none !important;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility text-pretty {
+  text-wrap: pretty;
+}
+
+@utility animate-rise {
+  animation: rise 0.45s var(--ease-out-soft) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Editorial sermon cover — "Medium-article" format.
+   Used whenever a sermon has no admin-uploaded cover image. Sized in cqw so
+   one component stays sharp from a 112px related-list thumbnail up to the
+   700px home hero. The vertical rail carries the YouTube + Facebook icons.
+--------------------------------------------------------------------------- */
+.sermon-cover {
+  container-type: inline-size;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0b0b0f;
+  text-align: left;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+.sc-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding: 3.3cqw 5.5cqw;
+  border-bottom: 0.35cqw solid #0b0b0f;
+}
+.sc-read {
+  font-size: 3.25cqw;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.sc-series {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5cqw;
+  min-width: 0;
+  font-size: 2.55cqw;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(11, 11, 15, 0.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-series::before {
+  content: "";
+  flex: none;
+  width: 1.4cqw;
+  height: 1.4cqw;
+  border-radius: 999px;
+  background: #d81810;
+}
+.sc-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.sc-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2.5cqw 5.5cqw 2.8cqw;
+}
+.sc-title {
+  margin: 0;
+  font-size: 7.4cqw;
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  color: #0b0b0f;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sc-excerpt {
+  margin: 2cqw 0 0;
+  font-size: 3.35cqw;
+  line-height: 1.42;
+  color: #2c2c34;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sc-rail {
+  flex: none;
+  width: 12.4cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.4cqw;
+  border-left: 0.35cqw solid #0b0b0f;
+}
+.sc-rail svg {
+  flex: none;
+  height: auto;
+}
+.sc-yt {
+  width: 6.6cqw;
+  color: #e62117;
+}
+.sc-fb {
+  width: 6.4cqw;
+  color: #1877f2;
+}
+.sc-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding: 2.8cqw 5.5cqw;
+  border-top: 0.35cqw solid #0b0b0f;
+}
+.sc-author {
+  display: flex;
+  align-items: center;
+  gap: 2.1cqw;
+  min-width: 0;
+}
+.sc-avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 6.4cqw;
+  height: 6.4cqw;
+  border-radius: 999px;
+  background: #1a1468;
+  color: #ffffff;
+  font-size: 2.35cqw;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sc-who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sc-name {
+  font-size: 3.4cqw;
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-role {
+  font-size: 2.6cqw;
+  line-height: 1.25;
+  color: rgba(11, 11, 15, 0.62);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-crest {
+  flex: none;
+  width: 6.4cqw;
+  height: 6.4cqw;
+  object-fit: contain;
+}
+@container (max-width: 215px) {
+  .sc-series,
+  .sc-excerpt,
+  .sc-role {
+    display: none;
+  }
+  .sc-main {
+    padding-top: 2.4cqw;
+    padding-bottom: 2.4cqw;
+  }
+  .sc-title {
+    font-size: 8.4cqw;
+    -webkit-line-clamp: 3;
+  }
+  .sc-top {
+    padding-top: 2.9cqw;
+    padding-bottom: 2.6cqw;
+  }
+  .sc-foot {
+    padding-top: 2.4cqw;
+    padding-bottom: 2.4cqw;
+  }
+}
+
+/* Player scrubber */
+.player-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+}
+.player-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.player-range::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border: none;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.player-range:hover::-webkit-slider-thumb,
+.player-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.player-range:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 6px;
+}
+
+/* Thin, quiet scrollbar for desktop */
+@supports selector(::-webkit-scrollbar) {
+  @media (min-width: 1024px) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+      border: 3px solid var(--background);
+    }
+  }
+}
