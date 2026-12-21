@@ -172,7 +172,6 @@ export function AdminLogin({ demoHint }: { demoHint: boolean }) {
                   name="password"
                   type={show ? "text" : "password"}
                   autoComplete="current-password"
-                  autoFocus
                   value={password}
                   onChange={(event) => {
                     setPassword(event.target.value);

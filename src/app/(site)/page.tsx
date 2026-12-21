@@ -58,15 +58,11 @@ export default async function HomePage() {
               className="group relative block overflow-hidden rounded-[22px] bg-white shadow-lift ring-1 ring-black/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background lg:order-2 lg:col-span-7 lg:rounded-3xl"
             >
               <div className="relative aspect-[16/11] overflow-hidden sm:aspect-[16/9] lg:aspect-[16/11]">
-                <SermonVisual
-                  sermon={latest}
-                  eager
-                  className="transition-transform duration-500 ease-out-soft group-hover:scale-[1.02]"
-                />
+                <SermonVisual sermon={latest} eager />
                 <span className="absolute inset-0 hidden items-center justify-center md:flex">
                   <PlayGlyph
                     size="lg"
-                    className="scale-90 opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+                    className="opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
                   />
                 </span>
                 <span className="sr-only">
