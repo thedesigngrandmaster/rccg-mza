@@ -3,6 +3,9 @@ import { SermonExplorer } from "@/components/sermons/sermon-explorer";
 import { getContent } from "@/lib/content";
 import { sortSermons } from "@/lib/content-utils";
 
+// Always render from the live content store so edits in /adb show up immediately.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Sermons",
   description:

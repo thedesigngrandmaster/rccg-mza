@@ -10,6 +10,9 @@ import { WhatsAppIcon } from "@/components/ui/social-icons";
 import { givingNotes } from "@/data/give";
 import { getContent } from "@/lib/content";
 
+// Always render from the live content store so edits in /adb show up immediately.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Give",
   description:

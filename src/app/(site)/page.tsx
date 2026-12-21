@@ -22,6 +22,9 @@ import { getContent } from "@/lib/content";
 import { recentSermons, sortEvents, sortSermons } from "@/lib/content-utils";
 import { formatDate, formatDuration } from "@/lib/utils";
 
+// Always render from the live content store so edits in /adb show up immediately.
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const { sermons, events, settings, books } = await getContent();
   const featured = featuredBook(books);

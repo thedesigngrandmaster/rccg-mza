@@ -139,11 +139,13 @@ address bar.
   homepage announcement (message, link, label, message ID).
 
 Every editor validates input, shows inline errors, warns before leaving unsaved
-changes, and reports the result in a toast. Saves refresh the prerendered
-pages (`revalidatePath("/", "layout")`); sermon pages render per request, so
-new or edited sermons are immediate and removed sermons show the not-found
-view (with `noindex`) straight away. Uploads are checked by MIME type and file
-signature; uploaded files are stored with generated names.
+changes, and reports the result in a toast. All public pages render per request
+from the active storage driver (with `Cache-Control: no-store`), so every save
+— sermons, events, announcements, books, live links, giving, announcement bar
+— is reflected on the public site on the very next page load, with no rebuild
+or cache delay. Removed sermon slugs show the not-found view (with `noindex`)
+straight away. Uploads are checked by MIME type and file signature; uploaded
+files are stored with generated names.
 
 ---
 
@@ -253,12 +255,14 @@ otherwise `.data/content.json`) and is edited in `/adb`.
 
 ## Speed & accessibility
 
-- **Rendering:** static prerendering for home, archive, community pages,
-  give, contact, visit and sitemap; sermon pages, `/adb`, admin APIs and
-  uploads are dynamic so edits are immediately consistent.
+- **Rendering:** every public page, the sitemap, `/adb`, admin APIs and
+  uploads are rendered per request from live storage. Nothing is prerendered
+  at build time, so edits saved in Parish Studio appear immediately on the
+  next request (and responses are sent with `no-store` so browsers and CDNs
+  never serve stale content).
 - **JavaScript:** Home ≈ 154 kB, community/contact/give/visit ≈ 151–152 kB,
   sermons archive ≈ 156 kB, sermon page ≈ 212 kB (includes the player and
-  Framer Motion), `/adb` ≈ 185 kB (never shipped to public visitors).
+  Framer Motion), `/adb` ≈ 177 kB (never shipped to public visitors).
 - Hero, covers and icons are CSS/SVG/vector (no image payload); video uses
   `preload="none"`; uploads are immutable-cached; `/media/*` long-cached;
   fonts use `display: swap`; security headers on every route; `noindex` +

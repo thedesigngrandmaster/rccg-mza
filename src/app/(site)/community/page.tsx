@@ -10,6 +10,9 @@ import { featuredBook, monthLabel } from "@/lib/books";
 import { sortEvents } from "@/lib/content-utils";
 import { formatDate } from "@/lib/utils";
 
+// Always render from the live content store so edits in /adb show up immediately.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Community",
   description:

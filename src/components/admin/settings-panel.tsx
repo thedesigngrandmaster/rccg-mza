@@ -357,29 +357,48 @@ export function SettingsPanel({
               First choose the platform, then paste its link. Each link is
               checked against the platform you selected before it can be added.
             </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-[190px_minmax(0,1fr)_auto] sm:items-start">
-              <div>
-                <label
-                  htmlFor="live-platform"
-                  className="mb-1.5 block text-[13px] font-medium text-foreground"
-                >
-                  Platform
-                </label>
-                <Select
-                  id="live-platform"
-                  value={newPlatform}
-                  onChange={(event) => {
-                    setNewPlatform(event.target.value as LivePlatform);
-                    setLiveError("");
-                  }}
-                >
-                  {LIVE_PLATFORMS.map((platform) => (
-                    <option key={platform.id} value={platform.id}>
+            <div className="mt-3">
+              <p
+                id="live-platform-label"
+                className="mb-1.5 text-[13px] font-medium text-foreground"
+              >
+                Platform
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="live-platform-label"
+                className="flex flex-wrap gap-2"
+              >
+                {LIVE_PLATFORMS.map((platform) => {
+                  const active = newPlatform === platform.id;
+                  return (
+                    <button
+                      key={platform.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setNewPlatform(platform.id);
+                        setLiveError("");
+                      }}
+                      className={cn(
+                        "inline-flex h-11 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
+                        active
+                          ? "border-[color:var(--brand)] bg-brand-soft text-brand shadow-soft"
+                          : "border-border bg-surface text-muted hover:border-border-strong hover:text-foreground",
+                      )}
+                    >
+                      <PlatformIcon
+                        platform={platform.id}
+                        className="size-4 shrink-0"
+                      />
                       {platform.label}
-                    </option>
-                  ))}
-                </Select>
+                    </button>
+                  );
+                })}
               </div>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
               <Field
                 label={`${livePlatformInfo(newPlatform).label} link`}
                 htmlFor="live-url"

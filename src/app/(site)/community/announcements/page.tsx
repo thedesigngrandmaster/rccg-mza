@@ -7,6 +7,9 @@ import { WhatsAppIcon } from "@/components/ui/social-icons";
 import { getContent } from "@/lib/content";
 import { formatDate } from "@/lib/utils";
 
+// Always render from the live content store so edits in /adb show up immediately.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Announcements",
   description:

@@ -5,6 +5,9 @@ import { WhatsAppIcon } from "@/components/ui/social-icons";
 import { getContent } from "@/lib/content";
 import { mapsUrlFor } from "@/lib/content-utils";
 
+// Always render from the live content store so edits in /adb show up immediately.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Contact",
   description:

@@ -4,6 +4,9 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { getContent } from "@/lib/content";
 
 /** Public website chrome. The hidden /adb admin lives outside this group. */
+// Always render from the live content store so edits in /adb show up immediately.
+export const dynamic = "force-dynamic";
+
 export default async function SiteLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
